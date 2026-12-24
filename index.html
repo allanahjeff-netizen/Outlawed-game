@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-online="no">
+<head>
+<meta charset="utf-8"><title>Outlawed</title>
+<meta name="claude:search" content="A social deduction game for 4 to 10 players set in 89 different places, such as a market, Lagos streets, a Berlin U-Bahn station, a dragon’s cave or a space station, in the style of Among Us or Mafia. Players walk a side-on map, finish click tasks to learn a secret word, give one-word hints aloud in a voice investigation room, and vote out the imposters who never saw the word. Every player designs a Rascal, an outlaw creature with a striped tail. An optional Joker wins by being voted out, hosts can write their own word packs, and each group of friends has its own lobby leaderboard. Also like the party games Imposter, Undercover and Spyfall. Colours and rooms change with each place.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Cabin:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <div id="sky"></div>
+  <div class="home">
+    <h1>Outlawed</h1>
+    <p class="lead">4 to 10 players, 89 places, and imposters who never learn the secret word.</p>
+    <div class="cards">
+      <section>
+        <label for="name">Your name</label>
+        <div class="row"><button type="button" id="mug" aria-label="Change your look"></button><div class="nm"><input id="name" maxlength="14" autocomplete="off" placeholder="Player"><span class="small">Tap your Rascal to change its look</span></div></div>
+        <button id="solo" class="go">Play now with bots</button>
+      </section>
+      <section id="online">
+        <label for="code">Join friends</label>
+        <div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code"><button id="join">Join</button></div>
+        <label for="lname">Or host a lobby</label>
+        <input id="lname" maxlength="24" autocomplete="off" placeholder="Lobby name, e.g. Friday crew">
+        <div id="olds" class="chips" hidden></div>
+        <button id="create">Host this lobby</button>
+        <p id="lnote" class="small"></p>
+        <p id="offline" class="small">Friend rooms and live voice switch on when the game runs on its own server.</p>
+      </section>
+    </div>
+    <ol class="how">
+      <li><b>Explore.</b> Find two rooms a round and finish their tasks. That opens your envelope with the secret word. The imposter never gets it, and once a round can frame someone: up goes a wanted poster and down comes a cell. If you find a framed player, raise the alarm.</li>
+      <li><b>Give a hint.</b> In the investigation room everyone says one word out loud, one at a time. Too obvious, and the imposter catches on.</li>
+      <li><b>Vote.</b> Talk and vote at the same time, and change your mind until the clock stops. Every vote for an imposter scores points, revealed when the game is over. Rounds continue until every imposter is caught, or the innocent are no longer the majority.</li>
+    </ol>
+  </div>
+</main>
+<main id="game" hidden>
+  <header><div><h2 id="ttl"></h2><p id="sub"></p></div><div id="clock" role="timer"></div><button id="mu" hidden>Sound on</button><button id="more" hidden aria-label="Add 30 seconds">+30 sec</button><button id="next">Skip ahead</button><button id="leave">Leave</button></header>
+  <div id="bar"><i></i></div>
+  <div class="cols">
+    <section id="world" hidden><canvas id="cv" tabindex="0" aria-label="The map. Use the arrow keys to walk and Enter to use what is next to you."></canvas><div id="acts"></div><div id="emo" aria-label="Quick reactions"></div></section>
+    <section id="stage"></section>
+    <section id="talk" aria-label="Chat">
+      <div class="th"><b id="ct">Chat</b><span id="voice"><button id="bv">Sound on</button><button id="vjoin">Join voice</button><button id="vmute" hidden>Mute</button></span></div>
+      <div id="log" aria-live="polite"></div>
+      <div id="desk" hidden></div>
+      <form id="say"><input id="msg" maxlength="300" autocomplete="off" placeholder="Message" aria-label="Message"><button>Send</button></form>
+    </section>
+  </div>
+</main>
+<dialog id="dlg"></dialog><dialog id="me" aria-label="Change your look"></dialog><dialog id="pk" aria-label="Your own words"></dialog>
+<div id="toast" role="status"></div><div id="audio"></div>
+<script src="themes.js"></script>
+<script src="avatar.js"></script>
+<script src="scene.js"></script>
+<script src="engine.js"></script>
+<script src="games.js"></script>
+<script src="world.js"></script>
+<script src="client.js"></script>
+</body>
+</html>
