@@ -13,6 +13,7 @@
   <div class="home">
     <h1>Outlawed</h1>
     <p class="lead">4 to 10 players, 89 places, and imposters who never learn the secret word.</p>
+    <p id="news" hidden></p>
     <div class="cards">
       <section>
         <label for="name">Your name</label>
@@ -35,6 +36,7 @@
       <li><b>Give a hint.</b> In the investigation room everyone says one word out loud, one at a time. Too obvious, and the imposter catches on.</li>
       <li><b>Vote.</b> Talk and vote at the same time, and change your mind until the clock stops. Every vote for an imposter scores points, revealed when the game is over. Rounds continue until every imposter is caught, or the innocent are no longer the majority.</li>
     </ol>
+    <p id="foot" class="small"><button type="button" id="tell">Report a problem or share an idea</button><a href="/privacy">Privacy</a></p>
   </div>
 </main>
 <main id="game" hidden>
@@ -51,7 +53,7 @@
     </section>
   </div>
 </main>
-<dialog id="dlg"></dialog><dialog id="me" aria-label="Change your look"></dialog><dialog id="pk" aria-label="Your own words"></dialog>
+<dialog id="dlg"></dialog><dialog id="fb" aria-label="Tell us something"></dialog><dialog id="me" aria-label="Change your look"></dialog><dialog id="pk" aria-label="Your own words"></dialog>
 <div id="toast" role="status"></div><div id="audio"></div>
 <script src="themes.js"></script>
 <script src="avatar.js"></script>

@@ -143,3 +143,8 @@ button.pp{border:0;font-weight:400;font-size:14px;color:inherit;min-height:0;dis
 .land.short .lob .people .pp svg{width:56px}
 #mo{grid-auto-rows:max-content}#mo:not(.dyes) button{aspect-ratio:1;height:auto;min-height:0}
 .land.short .meet .pp svg{width:48px;margin:-5px auto 1px}.m svg{width:40px;height:40px}
+
+/* server extras */
+#news{background:var(--lamp);color:#2a1705;font-weight:700;padding:10px 14px;border-radius:8px;margin:0 0 14px}
+#foot{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:20px}#foot a{color:inherit;padding:10px 0}[data-online=no] #foot{display:none}
+button.mini{min-height:32px;padding:2px 10px;font-size:13px;margin-left:6px}#fb{width:min(520px,calc(100vw - 24px))}#fb[open]{display:grid;gap:8px}#fb .row button{flex:1}

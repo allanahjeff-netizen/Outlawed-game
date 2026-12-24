@@ -12,6 +12,12 @@ const face = p => Avatar.svg(p.av);
 /* This player's own look, kept on this device. */
 let mine = disk.get('look', null); if (!Avatar.ok(mine)) { mine = Avatar.random(); disk.set('look', mine); }
 const poster = (p, stamp, top = 'Wanted') => `<div class="poster"><b>${top}</b>${face(p)}${p.name ? `<span>${esc(p.name)}</span>` : ''}${stamp ? `<em>${stamp}</em>` : ''}</div>`;
+/* A random number that says "this is the same browser". It protects a player's name and scores in a lobby. */
+let device = disk.get('id', ''); if (!device && ONLINE) { device = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); disk.set('id', device); }
+const post = (u, o) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'That did not work. Try again.'); return d; });
+if (ONLINE) { let left = 3; const tellUs = (m, d) => { if (left-- > 0 && m) post('/api/error', { message: String(m), detail: String(d || '') + '\n' + navigator.userAgent }).catch(() => {}); }; addEventListener('error', e => tellUs(e.message, e.error && e.error.stack)); addEventListener('unhandledrejection', e => tellUs(e.reason && e.reason.message, e.reason && e.reason.stack)); }
+async function news() { if (!ONLINE) return; try { const s = await (await fetch('/api/status')).json(); $('news').textContent = s.announcement || (s.closed ? 'New lobbies are closed for a moment.' : ''); $('news').hidden = !$('news').textContent; $('create').disabled = s.closed; } catch {} }
+
 /* The home screen tours the places and takes on their colours. */
 let tour = null; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function showPlace() { if ($('home').hidden) return; const L = Themes.LIST; let t; do t = L[Math.random() * L.length | 0]; while (t === tour); tour = t; Scene.paint(t); $('sky').innerHTML = Scene.banner(t, 130, 1200) + `<div class="cast">${Array.from({ length: 5 }, (_, i) => `${poster({ av: i === 2 ? mine : Avatar.random() }, '', i === 2 ? 'You' : 'Wanted')}`).join('')}</div><b>${esc(t.name)}</b>`; }
@@ -23,11 +29,11 @@ const pull = () => { if (game) take(game.view(seat.id)); };
 const myName = () => $('name').value.trim() || 'Player';
 function solo() { game = new Engine.Game(); const old = disk.get('solo', null); game.open('Solo', 'solo-0', old && { spent: old.spent, played: old.played }); seat = { id: game.add(myName(), false, mine).id }; let r = -1; loop = setInterval(() => { game.tick(); if (game.rev !== r) { r = game.rev; pull(); } if (game.phase === 'tasks') World.feed(game.positions(seat.id)); }, 100); open(); pull(); }
 function connect(first) {
-  leaving = false; ws = new WebSocket(location.origin.replace(/^http/, 'ws')); const w = ws; w.onopen = () => { retry = 0; w.send(JSON.stringify(first)); };
+  leaving = false; ws = new WebSocket(location.origin.replace(/^http/, 'ws')); const w = ws; w.onopen = () => { retry = 0; w.send(JSON.stringify({ ...first, device })); };
   w.onmessage = e => { const m = JSON.parse(e.data);
-    if (m.t === 'joined') { seat = { id: m.id, code: m.code, token: m.token }; ice = m.ice; store.set('seat', JSON.stringify({ code: m.code, token: m.token, name: myName() })); history.replaceState(null, '', '/wanted/' + m.code); open(); if (voice.on) voice.reset(); }
+    if (m.t === 'joined') { seat = { id: m.id, code: m.code, token: m.token, lid: m.lid, lobby: m.lobby }; ice = m.ice; store.set('seat', JSON.stringify({ code: m.code, token: m.token, lid: m.lid, lobby: m.lobby, name: myName() })); history.replaceState(null, '', '/wanted/' + m.code); open(); if (voice.on) voice.reset(); }
     if (m.t === 'view') take(m.v); if (m.t === 'pos') World.feed(m.p); if (m.t === 'rtc') voice.signal(m.from, m.d); if (m.t === 'err') { toast(m.m); if (!seat || m.gone) { leaving = true; store.set('seat', null); w.close(); home(); } } };
-  w.onclose = () => { if (leaving || ws !== w) return; if (!seat) return toast('Could not reach the server. Try again.'); toast('Connection lost. Reconnecting…'); setTimeout(() => connect({ t: 'join', code: seat.code, token: seat.token, name: myName(), av: mine }), Math.min(8000, 800 * 2 ** retry++)); };
+  w.onclose = () => { if (leaving || ws !== w) return; if (!seat) return toast('Could not reach the server. Try again.'); toast('Connection lost. Reconnecting…'); setTimeout(() => { const L = disk.get('lobbies', {})[seat.lid]; connect({ t: 'join', code: seat.code, token: seat.token, lid: seat.lid, lobby: seat.lobby, save: L && L.save, name: (V && P(V.you) || {}).name || myName(), av: mine }); }, Math.min(8000, 800 * 2 ** retry++)); };
 }
 /* ---------- landscape: the game lies on its side. A phone that stays upright gets the whole game turned by a quarter. ---------- */
 let typing = false, told = false; const coarse = matchMedia('(pointer:coarse)').matches, isText = e => e && e.matches && e.matches('#game input:not([type=checkbox])');
@@ -39,7 +45,7 @@ addEventListener('resize', orient); document.addEventListener('focusin', e => { 
 /* Where the browser allows it, go full screen and hold landscape. */
 async function lay() { if (!coarse || !document.documentElement.requestFullscreen) return; try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch {} }
 function open() { $('home').hidden = true; $('game').hidden = false; orient(); }
-function home() { Sfx.music(null); World.show(null); clearInterval(loop); if (TTS) TTS.cancel(); voice.leave(); game = null; seat = null; V = null; sig = ''; lastPhase = ''; painted = ''; shown.clear(); $('log').textContent = ''; closeTask(); store.set('seat', null); if (ONLINE) history.replaceState(null, '', '/'); $('home').hidden = false; $('game').hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); orient(); showLobbies(); thumb(); showPlace(); }
+function home() { Sfx.music(null); World.show(null); clearInterval(loop); if (TTS) TTS.cancel(); voice.leave(); game = null; seat = null; V = null; sig = ''; lastPhase = ''; painted = ''; shown.clear(); $('log').textContent = ''; closeTask(); store.set('seat', null); if (ONLINE) history.replaceState(null, '', '/'); $('home').hidden = false; $('game').hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); orient(); showLobbies(); thumb(); showPlace(); news(); }
 
 /* ---------- screen ---------- */
 let painted = '';
@@ -74,7 +80,7 @@ const fileList = () => `<div class="words">${V.file.map(f => `<em class="${f.out
 /* The leaderboard. Bots are left out as soon as two or more people play, so only people are ranked for prizes. */
 const ranked = () => { const h = V.players.filter(p => p.human), aw = (V.away || []).map(a => ({ ...a, away: true, human: true, gain: 0, })), L = (h.length + aw.length > 1 ? [...h, ...aw] : V.players).slice().sort((a, b) => b.score - a.score); return L.map(p => ({ p, n: 1 + L.filter(q => q.score > p.score).length })); };
 const boardName = () => V.lobby && !game ? V.lobby.name : '';
-const board = () => { const L = ranked(), top = L[0].p.score || 1, over = V.phase === 'over'; return `<div class="note board"><div class="bh"><h3>${boardName() ? esc(boardName()) : over ? 'Final leaderboard' : 'Leaderboard'}</h3>${`<button data-a="share">Copy results</button>${V.phase === 'lobby' && V.host === V.you ? '<button data-a="clear">Reset</button>' : ''}`}</div><ol>${L.map(({ p, n }) => `<li class="${p.id === V.you ? 'me' : ''} ${p.away ? 'away' : ''} ${n === 1 && p.score ? 'first' : ''}"><u style="width:${p.score / top * 100}%"></u><em>${n}</em>${face(p)}<b>${esc(p.name)}${p.away ? ' <small>away</small>' : ''}</b><i>${over && p.gain ? '+' + p.gain : ''}</i><strong>${p.score}</strong></li>`).join('')}</ol><p class="small">Innocent players get ${Engine.PTS.vote} points for each vote for an imposter. Imposters get ${Engine.PTS.survive} for each round survived${V.jokerOn || V.jokerWas ? `, and a Joker who gets voted out gets ${Engine.PTS.joker}` : ''}. Scores are shown only when a game is over.</p></div>`; };
+const board = () => { const L = ranked(), top = L[0].p.score || 1, over = V.phase === 'over'; return `<div class="note board"><div class="bh"><h3>${boardName() ? esc(boardName()) : over ? 'Final leaderboard' : 'Leaderboard'}</h3>${`<button data-a="share">Copy results</button>${V.phase === 'lobby' && V.host === V.you ? '<button data-a="clear">Reset</button>' : ''}`}</div><ol>${L.map(({ p, n }) => `<li class="${p.id === V.you ? 'me' : ''} ${p.away ? 'away' : ''} ${n === 1 && p.score ? 'first' : ''}"><u style="width:${p.score / top * 100}%"></u><em>${n}</em>${face(p)}<b>${esc(p.name)}${p.away ? ` <small>away</small>${ONLINE && !game && V.phase === 'lobby' && V.host === V.you ? ` <button class="mini" data-free="${esc(p.name)}">Free name</button>` : ''}` : ''}</b><i>${over && p.gain ? '+' + p.gain : ''}</i><strong>${p.score}</strong></li>`).join('')}</ol><p class="small">Innocent players get ${Engine.PTS.vote} points for each vote for an imposter. Imposters get ${Engine.PTS.survive} for each round survived${V.jokerOn || V.jokerWas ? `, and a Joker who gets voted out gets ${Engine.PTS.joker}` : ''}. Scores are shown only when a game is over.</p></div>`; };
 const total = V => V.wantImps || V.autoImps;
 /* The host's own words. */
 const PK = $('pk'), splitWords = t => { const m = new Map(); for (const x of t.split(/[\n,;]+/)) { const w = x.replace(/\s+/g, ' ').trim().slice(0, Engine.PACK.len); if (/[\p{L}\p{N}]/u.test(w) && !m.has(w.toLowerCase())) m.set(w.toLowerCase(), w); } return [...m.values()].slice(0, Engine.PACK.max); };
@@ -104,7 +110,7 @@ function stage() {
   $('stage').innerHTML = h;
 }
 $('stage').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.a === 'copy') { const u = location.origin + '/wanted/' + V.code; navigator.clipboard ? navigator.clipboard.writeText(u).then(() => toast('Invite link copied'), () => toast(u)) : toast(u); } else if (d.a === 'share') { const t = (boardName() ? `${boardName()}: Outlawed leaderboard` : 'Outlawed leaderboard') + '\n' + ranked().map(({ p, n }) => `${n}. ${p.name}: ${p.score}`).join('\n'); navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast('Results copied'), () => toast('Copying is blocked here')) : toast('Copying is blocked here'); } else if (d.v) act({ k: 'vote', id: d.v }); else if (d.a === 'look') dressUp(); else if (d.a) act({ k: d.a }); };
+  if (d.a === 'copy') { const u = location.origin + '/wanted/' + V.code; navigator.clipboard ? navigator.clipboard.writeText(u).then(() => toast('Invite link copied'), () => toast(u)) : toast(u); } else if (d.a === 'share') { const t = (boardName() ? `${boardName()}: Outlawed leaderboard` : 'Outlawed leaderboard') + '\n' + ranked().map(({ p, n }) => `${n}. ${p.name}: ${p.score}`).join('\n'); navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast('Results copied'), () => toast('Copying is blocked here')) : toast('Copying is blocked here'); } else if (d.v) act({ k: 'vote', id: d.v }); else if (d.free) { if (confirm(`Free the name “${d.free}”? Do this only if ${d.free} has a new phone. Whoever joins with that name next gets the points.`)) ws.send(JSON.stringify({ t: 'free', name: d.free })); } else if (d.a === 'look') dressUp(); else if (d.a) act({ k: d.a }); };
 $('stage').onchange = e => { if (e.target.id === 'se') act({ k: 'seats', n: +e.target.value }); if (e.target.id === 'im') act({ k: 'imps', n: +e.target.value }); if (e.target.id === 'jo') act({ k: 'joker', on: !!e.target.value }); if (e.target.id === 'wo') { if (e.target.value === 'edit') { e.target.value = V.pack ? V.mode : 'place'; editPack(); } else act({ k: 'mode', m: e.target.value }); } if (e.target.id === 'pl') act({ k: 'place', id: e.target.value }); if (e.target.id === 'lp') act({ k: 'laps', n: +e.target.value }); if (e.target.dataset.t) act({ k: 'time', what: e.target.dataset.t, s: +e.target.value }); };
 
 /* ---------- chat, claims, ballot ---------- */
@@ -129,6 +135,14 @@ function desk() {
   if (mine) { sound('turn'); $('hf').onsubmit = ev => { ev.preventDefault(); act({ k: 'hint', w: $('hw').value, aloud: !!live }); }; if (!live && !coarse) $('hw').focus({ preventScroll: true }); if (navigator.vibrate) try { navigator.vibrate(80); } catch {} }
 }
 $('say').onsubmit = e => { e.preventDefault(); const t = $('msg').value.trim(); if (t) act({ k: 'chat', text: t }); $('msg').value = ''; };
+
+/* ---------- messages to the maker ---------- */
+const FB = $('fb');
+if (ONLINE) $('tell').onclick = () => {
+  FB.innerHTML = '<h3>Tell us something</h3><label for="fk">What is it about?</label><select id="fk"><option value="bug">Something is broken</option><option value="idea">An idea</option><option value="player">A problem with a player</option><option value="other">Something else</option></select><label for="ft">Your message</label><textarea id="ft" rows="5" maxlength="1500"></textarea><p class="small">Leave out phone numbers and addresses. If you would like an answer, add a way to reach you.</p><div class="row"><button class="go" id="fs">Send</button><button id="fx">Close</button></div>';
+  $('fx').onclick = () => FB.close(); $('fs').onclick = async () => { $('fs').disabled = true; try { await post('/api/feedback', { kind: $('fk').value, text: $('ft').value, name: myName(), device }); FB.close(); toast('Sent. Thank you!'); } catch (e) { toast(e.message); $('fs').disabled = false; } }; FB.showModal();
+};
+news();
 
 /* ---------- the look editor ---------- */
 const ME = $('me'); let part = 0;

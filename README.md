@@ -31,3 +31,10 @@ Voice goes directly between players. Some mobile and office networks block that.
 - **Lobby leaderboards:** each player's browser keeps a copy of the lobby (scores and words already seen). Whoever hosts next types or taps the same lobby name and the scores carry on. The server announces restored scores in chat, because a host could edit their own copy.
 - **Word packs:** 5 to 60 words, written by the host in the lobby and kept in the host's browser.
 - **Joker:** an option for 7 or more players (`JOKER` in `engine.js`).
+
+## Backend
+- `server.js` runs rooms, voice signalling, limits and pages. `store.js` saves to Postgres. `owner.js` and `admin.js` are the owner's page at `/owner`.
+- **Environment variables:** `OWNER_KEY` (12 or more characters) opens `/owner`. `DATABASE_URL` is any Postgres address, for example a free Neon project; tables are created by themselves. Optional: `TIME_ZONE` (default `Africa/Lagos`) and `ICE_SERVERS`.
+- Without `DATABASE_URL` the game still works and scores stay in the players' browsers.
+- Never put either value in this repository.
+- The scores in the database always win over a copy sent by a browser. A browser's copy is used only the first time a lobby is saved.

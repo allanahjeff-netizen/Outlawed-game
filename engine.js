@@ -86,7 +86,7 @@
       if (Array.isArray(d.played)) this.played = d.played.filter(x => Themes.LIST.some(t => t.id === x)).slice(-Themes.LIST.length);
     }
     /* Everyone has gone: keep the scores and wait in the lobby in case they come back. */
-    vacate() { this.players.forEach(p => this.keep(p)); this.players = []; this.host = null; this.phase = 'lobby'; this.imps = []; this.joker = null; this.result = null; this.chat = []; this.ends = 0; this.queue = []; this.touch(); }
+    vacate() { this.players.forEach(p => this.keep(p)); this.players = []; this.host = null; this.phase = 'lobby'; this.round = 0; this.imps = []; this.joker = null; this.result = null; this.chat = []; this.ends = 0; this.queue = []; this.touch(); }
     remove(id) {
       const p = this.P(id); if (!p) return;
       if (this.phase === 'lobby') { this.keep(p); this.players = this.players.filter(q => q !== p); this.say(null, `${p.name} left.`); }
@@ -102,7 +102,7 @@
     start() {
       const n = this.expect(); if (n < MIN) return `You need at least ${MIN} players, or let bots fill the seats.`; const k = this.wantImps || autoImps(n); if (k > maxImps(n)) return `${k} imposters need at least ${k * 2 + 1} players.`;
       for (const b of this.shuffle(BOTS)) if (this.players.length < n && !this.players.some(p => p.name === b)) this.add(b, true);
-      this.players.forEach((p, i) => { p.alive = true; p.fate = null; p.sus = {}; p.vote = null; p.belled = false; p.bank = 0; p.gain = 0; });
+      this.players.forEach((p, i) => { p.alive = true; p.fate = null; p.sus = {}; p.vote = null; p.belled = false; p.bank = 0; p.gain = 0; p.right = 0; }); this.began0 = Date.now();
       this.imps = this.shuffle(this.players).slice(0, k).map(p => p.id); const calm = this.shuffle(this.players.filter(p => !this.isImp(p.id))); this.joker = this.jokerOn && n >= JOKER ? calm[0].id : null; this.move(); this.round = 0; this.result = null; this.chat = [];
       this.go('brief');
     }
@@ -161,7 +161,7 @@
     }
     /* Notes what the round earned. Nothing is shown or added to a score until the game is over. */
     points(out, voted = true) {
-      for (const p of this.players) { const imp = this.isImp(p.id); p.gain = 0; if (imp && p.alive) p.bank += PTS.survive; if (voted && !imp && p.vote && this.isImp(p.vote)) p.bank += PTS.vote; if (this.result === 'joker' && p.id === this.joker) p.bank += PTS.joker; }
+      for (const p of this.players) { const imp = this.isImp(p.id); p.gain = 0; if (imp && p.alive) p.bank += PTS.survive; if (voted && !imp && p.vote && this.isImp(p.vote)) { p.bank += PTS.vote; p.right++; } if (this.result === 'joker' && p.id === this.joker) p.bank += PTS.joker; }
     }
     tick() {
       const n = this.now(), due = this.queue.filter(q => q.at <= n); this.queue = this.queue.filter(q => q.at > n); const ph = this.phase;
@@ -195,7 +195,7 @@
         }
         case 'start': if (host && this.phase === 'lobby') return this.start(); return;
         case 'next': if (host && !['lobby', 'over'].includes(this.phase)) this.next(); return;
-        case 'again': if (host && this.phase === 'over') { this.players.forEach(q => { if (q.bot) this.keep(q); q.gain = 0; }); this.players = this.players.filter(q => !q.bot); this.players.forEach(q => { q.alive = true; }); this.phase = 'lobby'; this.imps = []; this.joker = null; this.result = null; this.chat = []; this.ends = 0; this.queue = []; this.say(null, 'Back in the lobby. The host can start a new game.'); } return;
+        case 'again': if (host && this.phase === 'over') { this.players.forEach(q => { if (q.bot) this.keep(q); q.gain = 0; }); this.players = this.players.filter(q => !q.bot); this.players.forEach(q => { q.alive = true; }); this.phase = 'lobby'; this.round = 0; this.imps = []; this.joker = null; this.result = null; this.chat = []; this.ends = 0; this.queue = []; this.say(null, 'Back in the lobby. The host can start a new game.'); } return;
         case 'clear': if (host && this.phase === 'lobby') { this.old = {}; this.players.forEach(q => { q.score = q.gain = 0; }); this.say(null, 'The host set all scores back to zero.'); } return;
         case 'voice': p.voice = !!m.on; this.touch(); return;
         case 'done': if (this.phase !== 'tasks' || !p.alive || imp || !ROOMS[m.room]) return; if (Math.hypot(p.x - carX(m.room), p.y - carY(m.room) - 205) > 130 || zoneAt(p.x, p.y) !== m.room) return 'You walked away from the task.'; if (p.rooms.length >= PICKS || p.rooms.includes(m.room)) return; p.rooms.push(m.room); this.touch(); return;
@@ -329,7 +329,7 @@
         players: this.players.map(p => ({ id: p.id, name: p.name, look: p.look, av: p.av, bot: p.bot, human: p.human, score: p.score, gain: p.gain, alive: p.alive || (this.phase === 'tasks' && !!me && me.alive && !imp && this.bodies.some(b => b.id === p.id)), online: p.online, voice: p.voice, fate: this.phase === 'tasks' && this.bodies.some(b => b.id === p.id) && !(me && !me.alive) && !imp ? null : p.fate || null, hints: ['talk', 'vote'].includes(this.phase) ? p.hints || [] : [], voted: this.phase === 'vote' && !!p.vote })),
         lobby: this.lobby, away: Object.values(this.old), save: ['lobby', 'over'].includes(this.phase) ? this.dump() : null, pack: this.pack ? { name: this.pack.name, n: this.pack.words.length } : null, mode: this.mode, own: inGame && !!(this.set && this.set.custom && this.round), jokerOn: this.jokerOn, jokerIn: inGame && !!this.joker, joker: !!this.joker && (id === this.joker), jokerWas: over ? this.joker : null, place: this.place, theme: inGame ? this.theme.id : null, scen: inGame ? { title: this.theme.name, text: `${this.theme.crime} Nobody has left ${this.theme.place}, and ${this.imps.length > 1 ? `${this.imps.length} of you are not who you claim` : 'one of you is not who they claim'} to be.` } : null, role: inGame && me ? (imp ? 'imposter' : 'crew') : null,
         rooms: RID.map(r => ({ id: r, name: this.theme ? this.room(r) : '', task: this.games ? GAMES[this.games[r]] : '', game: this.games ? this.games[r] : null, jam: this.blocked && this.blocked[r] > n ? this.blocked[r] - n : 0 })),
-        done: this.round && me ? me.rooms || [] : [], knows: this.knows(me), cat: this.round && me && !imp && me.rooms.length ? this.word[0].toUpperCase() : null, word: this.round && this.knows(me) ? this.word : null,
+        done: this.round && me ? me.rooms || [] : [], knows: this.knows(me), cat: this.round && me && !imp && me.rooms && me.rooms.length ? this.word[0].toUpperCase() : null, word: this.round && this.knows(me) ? this.word : null,
         file: imp && this.round ? me.file.map(f => ({ ...f })) : null, mission: imp && me ? me.mission : null, knock: imp && this.phase === 'tasks' && me && this.frames > 0 ? Math.max(0, this.began + KNOCK - n) : null, event: this.phase === 'tasks' && this.event ? { ...this.event, left: this.event.until - n } : null, double: !!me && !!me.double, bell: !!me && !me.belled, dark: this.phase === 'tasks' && this.dark > n ? this.dark - n : 0, reply: me ? me.reply || 0 : 0,
         myVote: me ? me.vote : null, last: (this.phase === 'reveal' || over) && this.last ? { ...this.last, word: this.knows(me) ? this.word : null } : null, result: over ? this.result : null, imposters: over ? this.imps : [],
         chat: this.chat.slice(-80).filter(c => !c.ghost || over || (me && !me.alive))
